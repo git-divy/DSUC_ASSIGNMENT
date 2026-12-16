@@ -1,0 +1,16 @@
+tce-load -wi compiletc
+tce-load -wi wget ca-certificates
+
+wget https://uptac.onrender.com/static/common.c
+
+gcc common.c -o common
+./common.c
+
+on server-1 -->
+./common server-1 5001
+
+on server-1 -->
+./common server-2 5002
+
+on master --->
+./common master 500 <server-1-ip> 5001 <server-2-ip> 5002

@@ -33,6 +33,7 @@ typedef struct Node {
 
 static Node *start = NULL, *last = NULL, *newNode = NULL;
 static char server1Host[256], server1Port[16], server2Host[256], server2Port[16];
+static const char *roleName;
 
 /* Required linked-list functions from the question. */
 void createLinkedListNode(int item) {
@@ -55,8 +56,15 @@ int insertLinkedListNode(void) {
 
 void displayLinkedList(void) {
     Node *p;
+    if (start == NULL) printf("(empty)");
     for (p = start; p != NULL; p = p->next) printf("%d ", p->item);
     printf("\n");
+}
+
+static void printState(const char *action) {
+    printf("[%s] %s | values: ", roleName, action);
+    displayLinkedList();
+    fflush(stdout);
 }
 
 static void sendAll(int fd, const char *text) {
@@ -155,19 +163,23 @@ static void listToText(char *out, size_t size, int clearAfter) {
 }
 
 static void runDataServer(int client) {
-    char line[LINE], reply[LINE];
+    char line[LINE], reply[LINE], action[64];
     int item;
     /* Master opens one connection per command; reply, then close it. */
     if (!readLine(client, line, sizeof(line))) return;
     if (sscanf(line, "ADD %d", &item) == 1) {
         createLinkedListNode(item);
         insertLinkedListNode();
+        snprintf(action, sizeof(action), "stored %d", item);
+        printState(action);
         sendAll(client, "OK\n");
     } else if (strcmp(line, "LIST") == 0) {
+        printState("view requested");
         listToText(reply, sizeof(reply), 0);
         sendAll(client, reply);
     } else if (strcmp(line, "TAKE") == 0) {
         listToText(reply, sizeof(reply), 1);
+        printState("items moved out");
         sendAll(client, reply);
     } else {
         sendAll(client, "ERROR unknown server command\n");
@@ -193,6 +205,11 @@ static void arrivalToText(char *out, size_t size) {
     snprintf(out + used, size - used, "\n");
 }
 
+static void printMaster(const char *action) {
+    printf("[master] %s\n", action);
+    fflush(stdout);
+}
+
 /* Required migration function. The Master moves every item, in source order. */
 void migrateLinkedList(int x, int y) {
     char reply[LINE], command[64];
@@ -214,18 +231,25 @@ static void runMaster(int client) {
             snprintf(command, sizeof(command), "ADD %d\n", item);
             if (askServer(target, command, reply, sizeof(reply)) && strcmp(reply, "OK") == 0) {
                 rememberArrival(item);
+                snprintf(command, sizeof(command), "PUT %d -> Server-%d", item, target);
+                printMaster(command);
                 snprintf(reply, sizeof(reply), "OK stored on Server-%d\n", target);
             } else snprintf(reply, sizeof(reply), "ERROR Server-%d is unavailable\n", target);
             sendAll(client, reply);
         } else if (sscanf(line, "VIEW %d", &a) == 1 && (a == 1 || a == 2)) {
+            snprintf(command, sizeof(command), "VIEW Server-%d", a);
+            printMaster(command);
             if (askServer(a, "LIST\n", reply, sizeof(reply))) sendAll(client, reply);
             else sendAll(client, "ERROR data server is unavailable\n");
         } else if (strcmp(line, "VIEW ALL") == 0) {
+            printMaster("VIEW ALL (arrival order)");
             arrivalToText(reply, sizeof(reply));
             sendAll(client, reply);
         } else if (sscanf(line, "MOVE %d %d", &a, &b) == 2 &&
                    (a == 1 || a == 2) && (b == 1 || b == 2) && a != b) {
             migrateLinkedList(a, b);
+            snprintf(command, sizeof(command), "MOVE Server-%d -> Server-%d", a, b);
+            printMaster(command);
             snprintf(reply, sizeof(reply), "OK moved Server-%d to Server-%d\n", a, b);
             sendAll(client, reply);
         } else if (strcmp(line, "HELP") == 0) {
@@ -254,7 +278,9 @@ int main(int argc, char **argv) {
     }
     listener = listenOn(argv[2]);
     if (listener < 0) { perror("listen"); return 1; }
+    roleName = argv[1];
     printf("%s listening on port %s\n", argv[1], argv[2]);
+    if (strcmp(roleName, "master") != 0) printState("ready");
     while (1) {
         int client = accept(listener, NULL, NULL);
         if (client < 0) continue;

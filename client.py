@@ -36,6 +36,12 @@ def to_master_command(text):
     raise ValueError("Use: put <integer>, view 1, view 2, view all, move 1 2, move 2 1, help, quit")
 
 
+def show_response(command, response):
+    if command.startswith("VIEW ") and response.startswith("VALUES"):
+        return "VALUES {" + ", ".join(response.split()[1:]) + "}"
+    return response
+
+
 def main():
     parser = argparse.ArgumentParser(description="Client that talks only to Master")
     parser.add_argument("master_ip", help="IP address of the Master VM")
@@ -49,7 +55,7 @@ def main():
             command = to_master_command(input("dsuc> "))
             if command is None:
                 continue
-            print(request(args.master_ip, args.port, command))
+            print(show_response(command, request(args.master_ip, args.port, command)))
             if command == "QUIT":
                 break
         except ValueError as error:
