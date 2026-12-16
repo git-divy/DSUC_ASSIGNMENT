@@ -1,8 +1,3 @@
-"""AI-GENERATED SECTION (ChatGPT Codex); see AI_USAGE.md.
-
-Windows CLI client for the DSUC distributed linked-list assignment.
-"""
-
 import argparse
 import socket
 

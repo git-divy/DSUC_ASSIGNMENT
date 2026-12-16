@@ -1,19 +1,3 @@
-/*
- * AI-GENERATED SECTION (ChatGPT Codex): the complete program below was
- * generated from the student's recorded prompt. Review, understand, and edit
- * it before submission; see final_chat_history.md for the disclosure record.
- *
- * DSUC Assignment 1 - one program, three roles.
- * Build: gcc -Wall -Wextra -O2 -o common common.c
- *
- * Server-1: ./common server-1 5001
- * Server-2: ./common server-2 5002
- * Master:   ./common master 5000 <server1-ip> 5001 <server2-ip> 5002
- *
- * The protocol intentionally uses one short text command per TCP line so that
- * client.py can be run unchanged from Windows.
- */
-
 #include <arpa/inet.h>
 #include <netdb.h>
 #include <netinet/in.h>
